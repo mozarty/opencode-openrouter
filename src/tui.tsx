@@ -7,7 +7,7 @@ import type { Context } from "@opencode/plugin/tui/context"
 
 import { ENV_API_KEY, INTEGRATION_ID, resolveCredential } from "./credentials.ts"
 import { EVENT_THROTTLE_MS, MAX_BACKOFF_MS, parseOptions, type PluginOptions } from "./options.ts"
-import { buildPalette, HUE_STEPS, pickVivid, toHex, type Palette, type PaletteTokens } from "./theme-colors.ts"
+import { buildPalette, HUE_STEPS, pickVivid, type Palette, type PaletteTokens } from "./theme-colors.ts"
 import { fetchSnapshot, type Snapshot, type SnapshotFailure } from "./usage.ts"
 import { LABEL_WIDTH, usageView, type Tone } from "./view.ts"
 
@@ -24,10 +24,9 @@ const REASON: Readonly<Record<Reason, { label: string; hint?: string; tone: "err
   syncing: { label: "checking key", hint: "reading OpenCode integrations", tone: "warning" },
 }
 
-// Picks distinct hues out of the theme so every metric is its own color. The
-// step holding each hue's base colour is chosen by colourfulness and contrast,
-// so a legacy or current theme layout both land on the vivid shade. A
-// categorical hue that would collide with the accent is skipped.
+// Picks the theme's accent for chrome and Avg/day. The step holding the base
+// colour is chosen by colourfulness and contrast, so a legacy or current theme
+// layout both land on the vivid shade.
 function themeTokens(theme: Theme): PaletteTokens {
   const background = theme.background.base
   const vivid = (scale: Theme["hue"]["accent"]) =>
@@ -37,15 +36,13 @@ function themeTokens(theme: Theme): PaletteTokens {
     )
 
   const accent = vivid(theme.hue.accent) ?? theme.text.base
-  // Avg/day uses the same accent as the card border (Rose in nightglass-rose).
-  const secondary = accent
 
   return {
     accent,
     label: theme.text.base,
     base: theme.text.base,
     info: theme.text.feedback.info.base,
-    secondary: secondary ?? theme.text.feedback.info.base,
+    secondary: accent,
     warning: theme.text.feedback.warning.base,
     danger: theme.text.feedback.error.base,
     success: theme.text.feedback.success.base,
@@ -168,10 +165,11 @@ export default Plugin.define({
     // caching by identity keeps the hue search out of every render.
     let paletteCache: { theme: Theme; accent: string | null; palette: Palette } | null = null
     const paletteFor = (theme: Theme, accent: string | null): Palette => {
-      if (paletteCache?.theme !== theme || paletteCache.accent !== accent) {
-        paletteCache = { theme, accent, palette: buildPalette(themeTokens(theme), { accentOverride: accent }) }
-      }
-      return paletteCache.palette
+      const cached = paletteCache
+      if (cached && cached.theme === theme && cached.accent === accent) return cached.palette
+      const palette = buildPalette(themeTokens(theme), { accentOverride: accent })
+      paletteCache = { theme, accent, palette }
+      return palette
     }
 
     // Resolves true when a fresh snapshot landed. Per-turn events and new
