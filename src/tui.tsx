@@ -37,10 +37,8 @@ function themeTokens(theme: Theme): PaletteTokens {
     )
 
   const accent = vivid(theme.hue.accent) ?? theme.text.base
-  const accentHex = toHex(accent)
-  const secondary = theme.categorical
-    .map((scale) => vivid(scale))
-    .find((color) => color != null && toHex(color) !== accentHex)
+  // Avg/day uses the same accent as the card border (Rose in nightglass-rose).
+  const secondary = accent
 
   return {
     accent,
